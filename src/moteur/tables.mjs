@@ -35,10 +35,11 @@ export function calculerTables (nRvb = 33, nCmjn = 13) {
   return { nRvb, nCmjn, nom: nomIcc, rvbCmjn: convertir(a, nRvb ** 2, nRvb, RVB, icc), cmjnRvb: convertir(c, nCmjn ** 2, nCmjn ** 2, icc, RVB) }
 }
 // Une couleur dans n'importe quel espace MuPDF vers rvb et cmjn
-export function unPixel (cs, comps) {
+// exact : l'équivalent est déjà en CMJN, on le garde tel quel au lieu de le reconvertir par le profil
+export function unPixel (cs, comps, exact = false) {
   const p = new mupdf.Pixmap(cs, [0, 0, 1, 1], false), d = p.getPixels()
   comps.forEach((c, i) => { d[i] = Math.round((cs.isLab() ? (i ? (c + 128) / 255 : c / 100) : c) * 255) })
   const r = [...p.convertToColorSpace(RVB).getPixels()].slice(0, 3).map(v => v / 255)
-  const q = [...p.convertToColorSpace(icc).getPixels()].slice(0, 4).map(v => Math.round(v / 2.55) / 100)
+  const q = [...p.convertToColorSpace(exact ? mupdf.ColorSpace.DeviceCMYK : icc).getPixels()].slice(0, 4).map(v => Math.round(v / 2.55) / 100)
   return { rvb: r, cmjn: q }
 }

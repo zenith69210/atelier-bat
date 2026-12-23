@@ -5,7 +5,7 @@ Retouche d'image, dessin vectoriel et bons à tirer dans une seule application, 
 ## Parcours type
 
 1. **Nouveau** : choisir un format (étiquette, carte, t-shirt…), un patron de sac papier ou réutilisable (taille, couleur, marquage), ou taper ses dimensions et le fond perdu.
-2. **Importer** : le logo du client (PNG, JPEG, PDF, AI, SVG, PSD, TIFF).
+2. **Importer** : le logo du client (PNG, JPEG, PDF, AI, EPS, SVG, PSD, TIFF).
 3. **Vectoriser** (panneau de droite) : régler le nombre de couleurs, comparer, valider. L'image d'origine reste masquée dans les calques.
 4. Cliquer une couleur dans « Couleurs utilisées » pour la remplacer partout, par exemple par un Pantone.
 5. **Contrôle** : signale ce qui gênerait l'imprimeur.
@@ -25,7 +25,7 @@ Changer `version` dans `package.json`, puis `npm run build:mac`, `npm run build:
 ## Limites
 
 - Pas d'intelligence artificielle ni d'effets avancés de Photoshop.
-- Les EPS et les très vieux AI ne s'ouvrent pas ; les réenregistrer en PDF ou en AI « compatible PDF ».
+- Les EPS et les vieux AI s'ouvrent avec un lecteur maison. Quelques contenus rares (polices composites, contours convertis par le fichier) sont refusés avec un message clair ; les réenregistrer en PDF.
 - Dans un PDF importé, dégradés, motifs et ombres deviennent des images à 300 ppp.
 - Le fichier AI exporté est un PDF qu'Illustrator ouvre, pas un AI natif.
 - Pas de nuancier Pantone fourni (il est sous licence) : saisir le nom, ou charger un fichier .ase.

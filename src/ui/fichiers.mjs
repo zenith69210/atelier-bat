@@ -69,11 +69,13 @@ export async function lireFichier (f) {
   if (e === 'atelierbat') r = { doc: await deballer(octets), natif: true }
   else if (e === 'svg') r = { doc: await lireSvg(new TextDecoder().decode(octets)) }
   else if (e === 'psd') r = await lirePsd(octets)
-  else if (e === 'pdf' || e === 'ai') {
+  else if (['pdf', 'ai', 'eps', 'ps'].includes(e)) {
+    const avis = []
+    if (!strFromU8(octets.subarray(0, 1100), true).includes('%PDF')) { const v = await moteur('postscriptEnPdf', { octets }); octets = v.pdf; avis.push(...v.avis) }
     const q = await moteur('resumePdf', { octets })
     let n = [0]
     if (q.total > 1) { n = await sansVoile(() => demanderPage(q)); if (!n) return null }
-    r = { doc: null, avis: [] }
+    r = { doc: null, avis }
     for (const k of n) {
       const x = await moteur('importerPage', { octets, page: k }), noms = {}
       for (const [id, a] of Object.entries(x.assets)) noms[id] = await depuisOctets(a.png, { type: 'image/png' })

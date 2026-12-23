@@ -1,7 +1,7 @@
 {
   "name": "atelier-bat",
   "productName": "Atelier BAT",
-  "version": "0.3.2",
+  "version": "0.4.0",
   "description": "Retouche d'image, dessin vectoriel et bons à tirer",
   "main": "src/main.js",
   "license": "AGPL-3.0-or-later",

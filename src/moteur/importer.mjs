@@ -10,7 +10,6 @@ const FUSIONS = { Normal: 'normal', Multiply: 'multiply', Screen: 'screen', Over
 export function ouvrirPdf (octets, motDePasse) {
   const tete = new TextDecoder('latin1').decode(octets.subarray(0, 1100))
   if (!tete.includes('%PDF')) {
-    if (tete.includes('%!PS')) throw new Error('Ce fichier est en PostScript (EPS ou AI ancien) : Atelier BAT ne sait pas encore le lire. Ouvrez-le dans Illustrator et enregistrez-le en PDF ou en AI avec « Créer un fichier PDF compatible ».')
     throw new Error('Ce fichier n\'est pas un PDF lisible. Pour un AI, enregistrez-le depuis Illustrator avec l\'option « Créer un fichier PDF compatible ».')
   }
   const d = mupdf.Document.openDocument(octets, 'application/pdf')
@@ -63,7 +62,7 @@ export function importerPage (octets, index = 0) {
       const nom = (/^Separation\([^,]*,(.*)\)$/.exec(cs.getName()) || [null, cs.getName()])[1]
       const pr = { Cyan: 0, Magenta: 1, Yellow: 2, Black: 3 }[nom]
       if (pr !== undefined) { const q = [0, 0, 0, 0]; q[pr] = v[0]; r = { t: 'cmjn', v: q } } else {
-        const p = unPixel(cs, [1])
+        const p = unPixel(cs, [1], /^Separation\(DeviceCMYK,/.test(cs.getName()))
         r = { t: 'ton', nom, teinte: v[0], alt: p.cmjn, rvb: p.rvb }
       }
     } else {

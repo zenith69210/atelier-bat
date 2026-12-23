@@ -9,7 +9,7 @@ if (process.env.ATELIER_USERDATA) app.setPath('userData', process.env.ATELIER_US
 if (!app.requestSingleInstanceLock()) app.exit(0)
 let fen = null, pret = false, sortie = false, moteur = null, suite = 0, profil = null
 const attente = new Map(), aOuvrir = [], autorises = new Set()
-const EXT = ['atelierbat', 'pdf', 'ai', 'svg', 'psd', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'tif', 'tiff', ...(mac ? ['heic', 'heif'] : [])]
+const EXT = ['atelierbat', 'pdf', 'ai', 'eps', 'ps', 'svg', 'psd', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'tif', 'tiff', ...(mac ? ['heic', 'heif'] : [])]
 
 function lancerMoteur () {
   moteur = utilityProcess.fork(path.join(__dirname, 'moteur.mjs'), [], { serviceName: 'Moteur Atelier BAT' })

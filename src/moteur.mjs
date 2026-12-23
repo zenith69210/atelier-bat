@@ -2,6 +2,7 @@
 import { profilParDefaut, chargerProfil, calculerTables } from './moteur/tables.mjs'
 import { poserTables } from './commun/couleur.mjs'
 import { resumePdf, importerPage, ouvrirImage } from './moteur/importer.mjs'
+import { postscriptEnPdf } from './moteur/postscript.mjs'
 import { ecrirePdf } from './moteur/ecrire-pdf.mjs'
 import { ecrireEps } from './moteur/ecrire-eps.mjs'
 import { inspecter } from './moteur/inspecter.mjs'
@@ -14,6 +15,7 @@ const ops = {
   profil ({ octets, nom } = {}) { octets ? chargerProfil(u8(octets), nom) : profilParDefaut(); return preparer() },
   resumePdf: ({ octets }) => resumePdf(u8(octets)),
   importerPage: ({ octets, page }) => importerPage(u8(octets), page),
+  postscriptEnPdf: ({ octets }) => postscriptEnPdf(u8(octets)),
   ouvrirImage: ({ octets }) => ouvrirImage(u8(octets)),
   ecrirePdf: a => ecrirePdf(a),
   ecrireEps: a => ecrireEps(a),
