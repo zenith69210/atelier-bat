@@ -10,7 +10,7 @@ let mode = '', vus = []
 const srv = http.createServer((q, r) => {
   const n = path.basename(q.url); vus.push(n)
   if (mode === 'panne') return q.socket.destroy()
-  if (n === 'maj.json') return r.end(mode === 'fiche' ? Buffer.from(vraie.toString().replace('0.2.0', '9.9.9')) : vraie)
+  if (n === 'maj.json') return r.end(mode === 'fiche' ? Buffer.from(vraie.toString().replace(M.version, '9.9.9')) : vraie)
   if (n === 'maj.json.sig') return r.end(mode === 'signature' ? crypto.sign(null, vraie, crypto.generateKeyPairSync('ed25519').privateKey).toString('base64') : sig)
   if (!fs.existsSync(path.join(dist, n))) { r.statusCode = 404; return r.end() }
   if (mode === 'altere') { const o = fs.readFileSync(path.join(dist, n)); o[o.length >> 1] ^= 1; return r.end(o) }

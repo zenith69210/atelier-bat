@@ -140,3 +140,12 @@ h3{font-size:13px;margin:4px 0 8px}
 output{white-space:nowrap}
 #panneau .ligne>select{padding:5px 2px;font-size:12px}
 #panneau .ligne>input[type=range]+output+select{flex:0 0 92px}
+
+.familles{display:flex;gap:6px;margin-bottom:12px}
+.familles button{flex:1}
+.familles button.actif{border-color:var(--bleu);background:var(--bleu2);font-weight:600}
+.formats.sacs{grid-template-columns:repeat(5,1fr);max-height:270px;overflow:auto}
+.formats.sacs canvas{height:auto}
+.choixSac{display:grid;grid-template-columns:240px 1fr;gap:16px;margin:4px 0 10px}
+.vueSac{display:flex;align-items:center;justify-content:center;height:236px;background:#fff;border:1px solid #d0d5dd;border-radius:8px}
+.vueSac canvas{max-width:100%;max-height:100%}

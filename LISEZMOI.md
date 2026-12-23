@@ -1,10 +1,10 @@
 # Atelier BAT
 
-Retouche d'image, dessin vectoriel et bons à tirer dans une seule application, pour Mac et Windows. Tout se passe sur l'ordinateur : l'application ne se connecte jamais à Internet.
+Retouche d'image, dessin vectoriel et bons à tirer dans une seule application, pour Mac et Windows. Tout se passe sur l'ordinateur : aucun document n'est envoyé.
 
 ## Parcours type
 
-1. **Nouveau** : choisir un format (étiquette, carte, sac, t-shirt…) ou taper ses dimensions et le fond perdu.
+1. **Nouveau** : choisir un format (étiquette, carte, t-shirt…), un patron de sac papier ou réutilisable (taille, couleur, marquage), ou taper ses dimensions et le fond perdu.
 2. **Importer** : le logo du client (PNG, JPEG, PDF, AI, SVG, PSD, TIFF).
 3. **Vectoriser** (panneau de droite) : régler le nombre de couleurs, comparer, valider. L'image d'origine reste masquée dans les calques.
 4. Cliquer une couleur dans « Couleurs utilisées » pour la remplacer partout, par exemple par un Pantone.

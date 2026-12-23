@@ -1,11 +1,12 @@
 // Fenêtres : nouveau document, vectorisation, fond, résolution, export, BAT, réglages, aide.
 import { S, h, page, moteur, patience, dire, avant, marquer, signaler, seul, noeuds, boiteSel, poserDoc, nouveauDoc, selectionner } from './etat.mjs'
 import { mm, enMm, rectangle, ellipse, transformerSubs, facteur, gonfler, mul } from '../commun/geo.mjs'
-import { chemin, groupe, nouveauCalque, trouver } from '../commun/modele.mjs'
+import { chemin, groupe, nouveauCalque, trouver, boite, visiter } from '../commun/modele.mjs'
 import { rvbVersCmjn, DECOUPE, SOUTIEN, lireAse, nomCouleur, hexRvb, enHex } from '../commun/couleur.mjs'
 import { images, ajouter, copie, ctx2, toile, retirerCouleur, fondDuBord, rendu } from './images.mjs'
 import { rendreZone } from './rendu.mjs'
 import { gabaritSac, gabaritTshirt, planche, AVERTISSEMENT, controler } from '../commun/bat.mjs'
+import { SACS, patron, nomTaille, techniquesDe, rectoSeul, ficheBat } from '../commun/sacs.mjs'
 import { outilsBat, boiteTexte, manque } from './polices.mjs'
 import { exporter, fabriquerPdf, verifier, policesDe, verifierAvantPerte } from './fichiers.mjs'
 import { pastille } from './couleurs.mjs'
@@ -25,6 +26,13 @@ const champ = (l, e, aide) => h('label', { className: 'champ' }, l, e, aide && h
 const nombre = (v, o = {}) => h('input', { type: 'number', value: v, step: 'any', min: 0, ...o })
 const coche = (l, v, fn, id) => h('label', { className: 'coche' }, h('input', { type: 'checkbox', checked: v, id, onchange: e => fn?.(e.target.checked) }), l)
 
+// Miniature d'un patron, dessinée par le même moteur que la page
+function miniature (m, t, c, taille, cotes = false) {
+  const g = patron(m, t, c, { cotes }), b = boite(g, boiteTexte, true), z = gonfler(b, 6), k = taille / Math.max(z[2] - z[0], z[3] - z[1])
+  visiter([g], n => { if (n.contour) n.ep = Math.max(n.ep, 0.7 / k) }) // traits visibles même en petit
+  const v = rendreZone({ calques: [{ ...nouveauCalque('Sac', 'produit'), enfants: [g] }] }, z, k * 3, { papier: null })
+  v.style.width = v.width / 3 + 'px'; return v
+}
 export async function nouveau () {
   const F = [['Carte de visite', 85, 55, 3], ['A6', 105, 148, 3], ['Flyer A5', 148, 210, 3], ['A4', 210, 297, 3], ['Affiche A3', 297, 420, 3], ['Étiquette ronde', 50, 50, 2, 'rond'], ['Étiquette rectangle', 80, 50, 2, 'coins'], ['Logo (libre)', 100, 100, 0], ['Sac papier', 320, 360, 0, 'sac'], ['T-shirt', 520, 720, 0, 'tshirt']]
   let choix = F[3]
@@ -33,16 +41,35 @@ export async function nouveau () {
   const g = h('div', { className: 'formats' })
   const dessin = () => g.replaceChildren(...F.map(f => { const z = 44 / Math.max(f[1], f[2]); return h('button', { className: f === choix ? 'actif' : '', 'data-format': f[0], onclick: () => { choix = f; L.value = f[1]; H.value = f[2]; fp.value = f[3]; sac.hidden = f[4] !== 'sac'; dessin() } }, h('i', { style: { width: f[1] * z + 'px', height: f[2] * z + 'px', borderRadius: f[4] === 'rond' ? '50%' : f[4] === 'coins' ? '6px' : '1px', background: f[4] === 'sac' ? '#c6a47d' : '#fff' } }), f[0], h('small', {}, `${f[1]} × ${f[2]} mm`)) }))
   dessin()
-  const r = await fenetre('Nouveau document', [g, h('div', { className: 'ligne' }, champ('Nom', nom), champ('Largeur, mm', L), champ('Hauteur, mm', H)), h('div', { className: 'ligne' }, champ('Fond perdu, mm', fp, 'Marge coupée après impression'), champ('Pages', pages)), sac], [{ texte: 'Annuler', fn: () => null, valeur: null }, { texte: 'Créer', principal: true, id: 'creer', fn: () => (+L.value > 0 && +H.value > 0 && +L.value <= 5000 && +H.value <= 5000) || (dire('Indiquez une largeur et une hauteur entre 1 et 5000 mm.', 'erreur'), false) }])
+  // ---- patrons de sacs ----
+  let famille = 'formats', m = SACS[0]
+  const liste = v => v.map(x => h('option', { value: x }, x))
+  const ta = h('select', { id: 'tailleSac', onchange: () => voir() }), co = h('select', { id: 'couleurSac', onchange: () => { techniques(); voir() } }), te = h('select', { id: 'techniqueSac', onchange: () => faces() }), vue = h('div', { className: 'vueSac' })
+  const note = h('p', { className: 'note' }), galerie = h('div', { className: 'formats sacs' }), libres = h('div', {}, g, h('div', { className: 'ligne' }, champ('Largeur, mm', L), champ('Hauteur, mm', H), champ('Fond perdu, mm', fp, 'Marge coupée après impression')), sac)
+  const taille = () => m.tailles[+ta.value]
+  const faces = () => { const u = famille !== 'formats' && rectoSeul(m, te.value); if (u) pages.value = '1'; pages.disabled = u; pages.title = u ? 'Ce marquage se fait au recto seulement' : '' }
+  const techniques = () => { const v = te.value, l = techniquesDe(m, co.value); te.replaceChildren(h('option', { value: '' }, 'À préciser'), ...liste(l)); te.value = l.includes(v) ? v : l[0] || ''; faces() }
+  const voir = () => { const [x, , y, , z] = taille(), zo = z || m.zone; vue.replaceChildren(miniature(m, taille(), co.value, 230, true)); note.textContent = zo ? `Zone de marquage ${nb(zo[0] / 10)} × ${nb(zo[1] / 10)} cm. Sa place sur le sac est indicative.` : 'Zone imprimable : à demander au fabricant.' }
+  const choisir = q => { m = q; ta.replaceChildren(...m.tailles.map((t, i) => h('option', { value: i }, nomTaille(t)))); ta.value = m.depart || 0; co.replaceChildren(...liste(m.couleurs)); techniques(); voir(); galerie.querySelectorAll('button').forEach(b => b.classList.toggle('actif', b.dataset.sac === m.id)) }
+  const partie = h('div', { hidden: true }, galerie, h('div', { className: 'choixSac' }, vue, h('div', {}, champ('Taille', ta), champ('Couleur du sac', co), champ('Marquage', te), note)))
+  const familles = h('div', { className: 'familles' }, [['formats', 'Formats'], ['papier', 'Sacs papier'], ['reutilisable', 'Sacs réutilisables']].map(([k, t]) => h('button', { 'data-famille': k, className: k === famille ? 'actif' : '', onclick: () => {
+    famille = k; familles.querySelectorAll('button').forEach(b => b.classList.toggle('actif', b.dataset.famille === k)); libres.hidden = k !== 'formats'; partie.hidden = k === 'formats'
+    if (k === 'formats') return faces()
+    const l = SACS.filter(q => q.type === k); galerie.replaceChildren(...l.map(q => h('button', { 'data-sac': q.id, onclick: () => choisir(q) }, miniature(q, q.tailles[q.depart || 0], q.couleurs[0], 64), q.nom))); choisir(l[0])
+  } }, t)))
+  const r = await fenetre('Nouveau document', [familles, libres, partie, h('div', { className: 'ligne' }, champ('Nom', nom), champ('Pages', pages))], [{ texte: 'Annuler', fn: () => null, valeur: null }, { texte: 'Créer', principal: true, id: 'creer', fn: () => famille !== 'formats' || (+L.value > 0 && +H.value > 0 && +L.value <= 5000 && +H.value <= 5000) || (dire('Indiquez une largeur et une hauteur entre 1 et 5000 mm.', 'erreur'), false) }], { large: true })
   if (r !== true || !await verifierAvantPerte()) return
+  const modele = famille !== 'formats' && m
+  if (modele) { choix = ['', 0, 0, 0, 'modele']; [L.value, , H.value] = taille(); fp.value = 0; if (nom.value.trim() === 'Sans titre') nom.value = m.nom }
   const l = +L.value, k = +H.value, d = nouveauDoc({ nom: nom.value.trim() || 'Sans titre', largeur: mm(l), hauteur: mm(k), fondPerdu: mm(+fp.value || 0) }), p = d.pages[0]
   p.calques[0].nom = 'Impression'
   if (choix[4] === 'rond') p.calques.push({ ...nouveauCalque('Découpe', 'decoupe'), enfants: [chemin(ellipse(mm(l) / 2, mm(k) / 2, mm(l) / 2, mm(k) / 2), { nom: 'Contour de découpe', contour: DECOUPE, ep: 0.7 })] })
   if (choix[4] === 'coins') p.calques.push({ ...nouveauCalque('Découpe', 'decoupe'), enfants: [chemin(rectangle(0, 0, mm(l), mm(k), mm(3)), { nom: 'Contour de découpe', contour: DECOUPE, ep: 0.7 })] })
   if (choix[4] === 'sac') { p.calques.unshift({ ...nouveauCalque('Sac', 'produit'), verrou: true, enfants: [gabaritSac({ L: l, P: +P.value || 0, H: k, poignees: po.value })] }); p.nom = 'Face'; d.bat.dimension = `L${nb(l / 10)}×P${nb((+P.value || 0) / 10)}×H${nb(k / 10)} cm`; d.bat.produit = 'Sac papier kraft' + (po.value === 'aucune' ? '' : '\npoignées ' + po.value) }
   if (choix[4] === 'tshirt') { p.calques.unshift({ ...nouveauCalque('T-shirt', 'produit'), verrou: true, enfants: [gabaritTshirt({ L: l })] }); p.nom = 'Face'; d.bat.produit = 'T-shirt' }
+  if (modele) { p.calques.unshift({ ...nouveauCalque('Sac', 'produit'), verrou: true, enfants: [patron(m, taille(), co.value)] }); p.nom = 'Face'; Object.assign(d.bat, ficheBat(m, taille(), co.value, te.value)) }
   if (choix[4]) S.calque = null
-  if (pages.value === '2') { const v = structuredClone(p); v.id += 'v'; v.nom = choix[4] === 'tshirt' || choix[4] === 'sac' ? 'Dos' : 'Verso'; v.calques.forEach(c => { c.id += 'v'; const f = n => { n.id += 'v'; n.enfants?.forEach(f) }; c.enfants.forEach(f) }); d.pages.push(v) }
+  if (pages.value === '2') { const v = structuredClone(p); v.id += 'v'; v.nom = ['tshirt', 'sac', 'modele'].includes(choix[4]) ? 'Dos' : 'Verso'; v.calques.forEach(c => { c.id += 'v'; const f = n => { n.id += 'v'; n.enfants?.forEach(f) }; c.enfants.forEach(f) }); d.pages.push(v) }
   poserDoc(d); S.calque = p.calques.find(c => c.role === 'impression').id
 }
 export async function demanderPage (q) {
