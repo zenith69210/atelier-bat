@@ -4,6 +4,7 @@ import { readPsd, initializeCanvas } from 'ag-psd'
 import { S, page, moteur, patience, sansVoile, dire, avant, marquer, poserDoc, signaler, selectionner, calqueCourant, noeuds, boiteSel } from './etat.mjs'
 import { nouveauDoc, nouveauCalque, image, groupe, visiterPage, visiter, vectoriserTextes, transformer, boites } from '../commun/modele.mjs'
 import { enMm, translation, estVide, mul } from '../commun/geo.mjs'
+import { blancEnEncre, supportColore, encres } from '../commun/bat.mjs'
 import { images, depuisOctets, ajouter, toile, ctx2, enPng, rendu, menage } from './images.mjs'
 import { traceTexte, attendre, boiteTexte } from './polices.mjs'
 import { lireSvg } from './svg-import.mjs'
@@ -200,20 +201,20 @@ export async function produire (o) {
   const roles = o.roles || ['impression', 'decoupe', 'blanc'], fp = S.doc.fondPerdu
   const filtre = c => roles.includes(c.role)
   if (o.format === 'pdf' || o.format === 'ai') {
-    const ps = (o.format === 'pdf' && o.toutes ? S.doc.pages : [page()]).map(p => ({ ...p, calques: p.calques.filter(filtre) }))
+    const ps = (o.format === 'pdf' && o.toutes ? S.doc.pages : [page()]).map(p => roles.includes('produit') ? p : blancEnEncre(p)).map(p => ({ ...p, calques: p.calques.filter(filtre) }))
     return { octets: await fabriquerPdf(ps, { marques: o.marques, cmjn: o.cmjn !== false }), avis: [] }
   }
   await policesDe([page()])
-  let zone = [0, 0, page().largeur, page().hauteur], p = await pageFinale(page(), filtre)
+  let zone = [0, 0, page().largeur, page().hauteur], encre = o.format === 'eps' && !roles.includes('produit') && supportColore(page()), p = await pageFinale(encre ? blancEnEncre(page()) : page(), filtre)
   if (o.zone === 'fonds') zone = [-fp, -fp, zone[2] + fp, zone[3] + fp]
-  if (o.zone === 'selection' && S.sel.length) { zone = boiteSel(true); p = { ...p, calques: [{ ...nouveauCalque('Sélection'), enfants: vectoriserTextes(noeuds(), traceTexte) }] } }
+  if (o.zone === 'selection' && S.sel.length) { zone = boiteSel(true); p = { ...p, calques: [{ ...nouveauCalque('Sélection'), enfants: vectoriserTextes(noeuds(), traceTexte) }] }; if (encre) p = { ...p, calques: blancEnEncre({ calques: [...page().calques.filter(c => c.role === 'produit'), ...p.calques] }).calques.filter(c => c.role !== 'produit') } }
   if (estVide(zone)) throw new Error('Rien à exporter.')
   if (o.format === 'png' || o.format === 'jpg') {
     const k = o.ppp / 72, l = (zone[2] - zone[0]) * k, hh = (zone[3] - zone[1]) * k
     if (l * hh > 180e6 || Math.max(l, hh) > 16000) throw new Error('Image trop grande à cette résolution. Baissez les ppp.')
     const c = rendreZone(p, zone, k, { papier: o.format === 'jpg' || !o.transparent ? '#fff' : null })
     const b = new Uint8Array(await (await new Promise(q => c.toBlob(q, o.format === 'png' ? 'image/png' : 'image/jpeg', (o.qualite || 92) / 100))).arrayBuffer())
-    return { octets: marquerPpp(b, o.ppp), avis: [] }
+    return { octets: marquerPpp(b, o.ppp), avis: o.format === 'jpg' && !roles.includes('produit') && supportColore(page()) && encres(page()).some(q => q.nom === 'Encre blanche') ? ['Le blanc du visuel ne se voit pas sur le fond blanc du JPEG. Pour un sac coloré, exportez plutôt en PDF ou en PNG.'] : [] }
   }
   const im = rassemblerImages([p]), [q] = pourSortie([p])
   if (o.format === 'eps') { const r = await moteur('ecrireEps', { page: { ...q, fondPerdu: fp }, images: sansCanvas(im), titre: S.doc.nom, zone }); return { octets: r.octets, avis: r.avis } }

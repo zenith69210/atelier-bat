@@ -1,7 +1,7 @@
 {
   "name": "atelier-bat",
   "productName": "Atelier BAT",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Retouche d'image, dessin vectoriel et bons à tirer",
   "main": "src/main.js",
   "license": "AGPL-3.0-or-later",
@@ -15,7 +15,7 @@
     "build:mac": "npm run ui && electron-builder --mac --publish never",
     "build:win": "npm run ui && electron-builder --win --publish never",
     "fonctions": "npm run ui && node e2e/fonctions.mjs",
-    "sacs": "node e2e/sacs.mjs",
+    "sacs": "node e2e/sacs.mjs && node e2e/bat-sac.mjs",
     "securite": "npm run ui && node e2e/securite.mjs",
     "publier": "node outils/publier.mjs"
   },

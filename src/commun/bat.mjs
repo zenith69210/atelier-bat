@@ -1,7 +1,7 @@
 // Le métier : cotes, gabarits, planche de BAT, contrôle avant impression.
 import { mm, enMm, polygone, rectangle, ellipse, union, VIDE, estVide, constructeur, facteur, gonfler, boiteSubs } from './geo.mjs'
 import { chemin, groupe, texte, visiter, boites, boite, transformer, cloner, couleursDe, nouveauCalque, nouvellePage } from './modele.mjs'
-import { NOIR, BLANC, DECOUPE, enRvb, cle, nomCouleur, enCmjn } from './couleur.mjs'
+import { NOIR, BLANC, DECOUPE, enRvb, cle, nomCouleur, enCmjn, estBlanc, ENCRE_BLANCHE } from './couleur.mjs'
 
 const T = (c, m, j, n) => ({ t: 'cmjn', v: [c, m, j, n] })
 const GRIS = T(0, 0, 0, 0.6), COTE = T(0.35, 0.3, 0, 0.1)
@@ -65,12 +65,27 @@ export function gabaritTshirt ({ L = 520, couleur = T(0, 0, 0, 0.08) }) {
 
 const ECHELLES = [[5, 1], [4, 1], [3, 1], [2, 1], [1, 1], [1, 2], [1, 3], [1, 4], [1, 5], [1, 8], [1, 10], [1, 15], [1, 20], [1, 25], [1, 50], [1, 100]]
 export const dateFr = (d = new Date()) => d.toLocaleDateString('fr-FR')
+// Le support (sac, t-shirt…) est-il coloré ? Alors le blanc doit être imprimé.
+export function supportColore (page) {
+  let aire = 0, q = null
+  for (const c of page.calques) if (c.role === 'produit' && c.visible !== false) visiter(c.enfants, n => {
+    if (n.type !== 'chemin' || n.visible === false || !n.fond || n.fond.t === 'deg') return
+    const b = boiteSubs(n.subs), a = estVide(b) ? 0 : (b[2] - b[0]) * (b[3] - b[1]); if (a > aire) { aire = a; q = n.fond }
+  })
+  return !!q && enCmjn(q).reduce((a, v) => a + v, 0) > 0.15
+}
+// Page prête à imprimer : sur un support coloré, le blanc devient une encre
+export function blancEnEncre (page) {
+  if (!supportColore(page)) return page
+  const v = n => ({ ...n, ...(n.enfants ? { enfants: n.enfants.map(v) } : {}), ...(estBlanc(n.fond) ? { fond: ENCRE_BLANCHE } : {}), ...(estBlanc(n.contour) ? { contour: ENCRE_BLANCHE } : {}) })
+  return { ...page, calques: page.calques.map(c => c.role === 'impression' ? { ...c, enfants: c.enfants.map(v) } : c) }
+}
 // Encres vraiment utilisées dans la partie imprimée
 export function encres (page) {
-  const vus = new Map()
+  const vus = new Map(), colore = supportColore(page)
   for (const c of page.calques) {
     if (c.visible === false || c.role === 'produit' || c.role === 'decoupe') continue
-    for (const q of couleursDe(c.enfants)) { const k = q.t === 'ton' ? 'ton ' + q.nom : cle(q); if (!vus.has(k)) vus.set(k, q.t === 'ton' ? { ...q, teinte: 1 } : q) }
+    for (let q of couleursDe(c.enfants)) { if (colore && c.role === 'impression' && estBlanc(q)) q = { ...ENCRE_BLANCHE, alt: [0, 0, 0, 0], rvb: [1, 1, 1] }; const k = q.t === 'ton' ? 'ton ' + q.nom : cle(q); if (!vus.has(k)) vus.set(k, q.t === 'ton' ? { ...q, teinte: 1 } : q) }
     visiter(c.enfants, n => { if (n.type === 'image' && n.visible !== false) vus.set('photo', null) })
   }
   return [...vus].filter(([k, c]) => !c || c.t === 'ton' || nomCouleur(c) !== 'Blanc').map(([k, c]) => ({ nom: c ? (c.nom === 'Blanc' ? 'Blanc de soutien' : nomCouleur(c)) : 'Quadrichromie (image)', couleur: c }))
@@ -176,12 +191,25 @@ export function controler (doc, { boiteTexte, manquants = [] }) {
     const ou = doc.pages.length > 1 ? ` (${page.nom})` : '', fp = doc.fondPerdu || 0
     const L = page.largeur, H = page.hauteur, imp = page.calques.filter(c => c.visible !== false && c.role === 'impression')
     const bas = [], moyen = [], rvb = [], fins = [], petits = [], bord = [], dehors = [], pres = [], charge = []
-    let vide = true
+    let vide = true, photos = []
+    const colore = supportColore(page), reperes = { pli: [], non: [], zone: null, face: null }, surPli = [], surNon = [], horsZone = [], horsSac = []
+    for (const c of page.calques) if (c.role === 'produit' && c.visible !== false) visiter(c.enfants, n => { if (n.type !== 'chemin') return; const b = boiteSubs(n.subs); if (/^Pli/.test(n.nom)) reperes.pli.push(b); else if (n.nom === 'Zone non imprimable') reperes.non.push(b); else if (n.nom === 'Zone de marquage') reperes.zone = b; else if (n.nom === 'Face du sac') reperes.face = b })
+    const J = 0.5, croise = (a, b) => a[0] < b[2] - J && a[2] > b[0] + J && a[1] < b[3] - J && a[3] > b[1] + J, sort = (a, b) => a[0] < b[0] - J || a[1] < b[1] - J || a[2] > b[2] + J || a[3] > b[3] + J
+    const traverse = (a, l) => l[2] - l[0] < 1 ? a[0] < l[0] - J && a[2] > l[0] + J && a[1] < l[3] && a[3] > l[1] : a[1] < l[1] - J && a[3] > l[1] + J && a[0] < l[2] && a[2] > l[0]
     const dec = page.calques.some(c => c.role === 'decoupe' && c.visible !== false && c.enfants.length)
     const produit = page.calques.some(c => c.role === 'produit' && c.visible !== false && c.enfants.length)
     for (const c of imp) {
       visiter(c.enfants, n => {
         if (n.visible === false) return
+        if (n.type !== 'groupe') {
+          // chaque morceau du tracé à part : une lettre à côté du pli ne compte pas
+          const bs = (n.type === 'chemin' ? n.subs.map(q => boiteSubs([q])) : [boite(n, boiteTexte, true)]).filter(b => !estVide(b))
+          if (bs.some(b => reperes.pli.some(l => traverse(b, l)))) surPli.push(n.id)
+          if (bs.some(b => reperes.non.some(l => croise(b, l)))) surNon.push(n.id)
+          if (reperes.face && bs.some(b => sort(b, reperes.face))) horsSac.push(n.id)
+          else if (reperes.zone && bs.some(b => sort(b, reperes.zone))) horsZone.push(n.id)
+          if (n.type === 'image' || n.fond?.t === 'deg') photos.push(n.id)
+        }
         if (n.type === 'image') {
           vide = false
           const ppp = 72 / Math.max(Math.hypot(n.m[0], n.m[1]), Math.hypot(n.m[2], n.m[3]))
@@ -223,10 +251,18 @@ export function controler (doc, { boiteTexte, manquants = [] }) {
       if (pres.length) dire('attention', 'Texte près du bord' + ou, 'Moins de 3 mm du bord : il risque d\'être coupé.', pres, ip)
       if (dehors.length) dire('attention', 'Objet hors du format' + ou, 'Il ne sera pas imprimé.', dehors, ip)
     }
+    if (surNon.length) dire('erreur', 'Sur une zone non imprimable' + ou, 'Le visuel touche la surépaisseur des poignées. Déplacez-le ou réduisez-le.', surNon, ip)
+    if (horsSac.length) dire('erreur', 'Le visuel dépasse du sac' + ou, 'La partie qui dépasse ne sera pas imprimée.', horsSac, ip)
+    if (horsZone.length) dire('attention', 'Hors de la zone de marquage' + ou, `Le visuel dépasse la zone de ${nb(enMm(reperes.zone[2] - reperes.zone[0]))} × ${nb(enMm(reperes.zone[3] - reperes.zone[1]))} mm.`, horsZone, ip)
+    if (surPli.length) dire('attention', 'Le visuel passe sur un pli' + ou, 'L\'impression peut être déformée ou cachée à cet endroit. Réduisez ou déplacez le visuel, ou voyez avec votre fabricant.', surPli, ip)
+    if (colore && photos.length && !page.calques.some(c => c.role === 'blanc' && c.visible !== false && c.enfants.length)) dire('attention', 'Image sur un support coloré' + ou, 'Le blanc d\'une image ou d\'un dégradé n\'est pas imprimé : la couleur du support apparaîtra. Vectorisez le logo, ou créez un blanc de soutien (menu Objet).', photos, ip)
     if (rvb.length) dire('attention', `${rvb.length} objet${rvb.length > 1 ? 's' : ''} en RVB${ou}`, 'Les couleurs seront converties en CMJN à l\'export. Convertissez-les maintenant pour voir et ajuster le résultat.', rvb, ip)
     if (fins.length) dire('attention', 'Traits très fins' + ou, 'Moins de 0,25 pt : ils peuvent disparaître à l\'impression.', fins, ip)
     if (petits.length) dire('attention', 'Texte très petit' + ou, 'Moins de 5 pt : difficile à lire, surtout en réserve ou en textile.', petits, ip)
     if (charge.length) dire('attention', 'Trop d\'encre' + ou, 'Plus de 320 % d\'encre cumulée : risque de séchage difficile. Allégez cette couleur.', charge, ip)
+    const blancs = []
+    if (colore) for (const c of imp) visiter(c.enfants, n => { if (n.visible !== false && (estBlanc(n.fond) || (n.ep > 0 && estBlanc(n.contour)))) blancs.push(n.id) })
+    if (blancs.length) dire('info', 'Encre blanche' + ou, 'Le blanc compte comme une couleur à imprimer. Pour laisser voir le support, supprimez les formes blanches.', blancs, ip)
     const enc = encres(page), tons = enc.filter(q => q.couleur?.t === 'ton')
     if (enc.length) dire('info', 'Couleurs' + ou, enc.map(q => q.nom).join(', ') + (tons.length ? `. ${tons.length} ton${tons.length > 1 ? 's' : ''} direct${tons.length > 1 ? 's' : ''}.` : ''), [], ip)
   })

@@ -84,6 +84,10 @@ export const BLANC = { t: 'cmjn', v: [0, 0, 0, 0] }
 export const DECOUPE = { t: 'ton', nom: 'CutContour', teinte: 1, alt: [0, 1, 0, 0], rvb: [0.9, 0, 0.49] }
 export const SOUTIEN = { t: 'ton', nom: 'Blanc', teinte: 1, alt: [0.25, 0, 0, 0], rvb: [0.74, 0.88, 0.97] }
 
+// Blanc à imprimer sur un support coloré : une encre à part entière. Dans les fichiers d'impression, elle s'affiche en bleu pâle pour rester visible.
+export const ENCRE_BLANCHE = { t: 'ton', nom: 'Encre blanche', teinte: 1, alt: [0.25, 0, 0, 0], rvb: [0.74, 0.88, 0.97] }
+export const estBlanc = c => !!c && c.t !== 'ton' && c.t !== 'deg' && enCmjn(c).reduce((a, v) => a + v, 0) < 0.04
+
 // Fichier de nuances Adobe (.ase)
 export function lireAse (octets) {
   const d = new DataView(octets.buffer, octets.byteOffset, octets.byteLength)
