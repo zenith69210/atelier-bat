@@ -1,0 +1,121 @@
+{
+  "name": "atelier-bat",
+  "productName": "Atelier BAT",
+  "version": "0.2.0",
+  "description": "Retouche d'image, dessin vectoriel et bons à tirer",
+  "main": "src/main.js",
+  "license": "AGPL-3.0-or-later",
+  "author": "Atelier BAT",
+  "private": true,
+  "scripts": {
+    "ui": "node outils/ui.mjs",
+    "start": "npm run ui && electron .",
+    "test": "node --test test/*.test.mjs",
+    "e2e": "npm run ui && node e2e/parcours.mjs",
+    "build:mac": "npm run ui && electron-builder --mac --publish never",
+    "build:win": "npm run ui && electron-builder --win --publish never",
+    "fonctions": "npm run ui && node e2e/fonctions.mjs",
+    "securite": "npm run ui && node e2e/securite.mjs",
+    "publier": "node outils/publier.mjs"
+  },
+  "dependencies": {
+    "mupdf": "1.28.6"
+  },
+  "devDependencies": {
+    "ag-psd": "34.2.8",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "esbuild": "0.28.2",
+    "fflate": "0.8.4",
+    "fontkit": "3.1.1",
+    "paper": "0.17.0",
+    "playwright-core": "1.66.1"
+  },
+  "build": {
+    "appId": "fr.atelierbat.app",
+    "productName": "Atelier BAT",
+    "copyright": "Atelier BAT - AGPL-3.0-or-later",
+    "asar": true,
+    "publish": null,
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "!src/ui/*.mjs",
+      "!src/ui/*.css",
+      "!src/ui/index.html",
+      "LICENSE.txt",
+      "package.json",
+      "!node_modules/mupdf/dist/*.br",
+      "!**/*.map"
+    ],
+    "extraResources": [
+      {
+        "from": "LICENSE.txt",
+        "to": "LICENSE.txt"
+      },
+      {
+        "from": "src/ui/dist/LICENCES-TIERCES.txt",
+        "to": "LICENCES-TIERCES.txt"
+      }
+    ],
+    "electronLanguages": [
+      "fr"
+    ],
+    "fileAssociations": [
+      {
+        "ext": "atelierbat",
+        "name": "Document Atelier BAT",
+        "description": "Document Atelier BAT",
+        "role": "Editor"
+      }
+    ],
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "category": "public.app-category.graphics-design",
+      "identity": null,
+      "hardenedRuntime": false,
+      "artifactName": "Atelier-BAT-${version}-mac-${arch}.${ext}"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "Atelier-BAT-${version}-windows.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "installerLanguages": [
+        "fr_FR"
+      ],
+      "language": "1036",
+      "shortcutName": "Atelier BAT",
+      "deleteAppDataOnUninstall": false
+    },
+    "afterPack": "outils/verrous.cjs"
+  }
+}
