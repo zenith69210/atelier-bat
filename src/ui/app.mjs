@@ -65,7 +65,7 @@ const miroir = (x, y) => { const b = boiteSel(); if (!estVide(b)) T.transformerS
 
 const C = {
   nouveau: D.nouveau, ouvrir: () => F.ouvrir(), importer: () => F.importer(), enregistrer: () => F.enregistrer(), enregistrerSous: () => F.enregistrer(true),
-  exporter: () => D.dialogueExport(), bat: D.preparerBat, controlerPdf: D.controlerPdf, reglages: D.reglages, aide: D.aide, vectoriser: D.vectoriserImage, fond: D.enleverFond, resolution: D.tailleImage, decoupe: () => D.contourAuto('decoupe'), soutien: () => D.contourAuto('blanc'),
+  exporter: () => D.dialogueExport(), bat: D.preparerBat, controlerPdf: D.controlerPdf, reglages: D.reglages, aide: D.aide, vectoriser: D.vectoriserImage, fond: D.enleverFond, detourer: D.detourerImage, resolution: D.tailleImage, decoupe: () => D.contourAuto('decoupe'), soutien: () => D.contourAuto('blanc'),
   annuler, retablir,
   copier () { if (!S.sel.length) return; presse = structuredClone(empiles()); window.api.role('copy') },
   couper () { if (!S.sel.length) return; C.copier(); C.supprimer() },

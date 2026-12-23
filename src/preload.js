@@ -2,7 +2,7 @@ const { contextBridge, ipcRenderer, webUtils } = require('electron')
 const appel = canal => (...a) => ipcRenderer.invoke(canal, ...a)
 contextBridge.exposeInMainWorld('api', {
   mac: process.platform === 'darwin',
-  moteur: appel('moteur'),
+  moteur: appel('moteur'), detourer: appel('detourer'),
   ouvrir: appel('ouvrir'), lire: appel('lire'), choisirSortie: appel('choisirSortie'), ecrire: appel('ecrire'),
   montrer: appel('montrer'), reglages: appel('reglages'), garderReglages: appel('garderReglages'),
   recuperation: appel('recuperation'), garderRecuperation: appel('garderRecuperation'), ressource: appel('ressource'),

@@ -1,0 +1,6 @@
+{
+ "modele.onnx": "4332adc90a286f08a5ac982f605d5de4dd6cfa784c478fd6db0a28a3feb21d53",
+ "ort.mjs": "05516dde9df5aca297d96a27b79265c48506283758edd12e549fc3e4fd9608d4",
+ "ort-wasm-simd-threaded.mjs": "30ed0b5cd1182ede931fea448afb567d4dc705ec957af09f108a2be5f770dac3",
+ "ort-wasm-simd-threaded.wasm": "4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d"
+}

@@ -26,6 +26,7 @@ Changer `version` dans `package.json`, puis `npm run build:mac`, `npm run build:
 
 - Pas d'intelligence artificielle ni d'effets avancés de Photoshop.
 - Les EPS et les vieux AI s'ouvrent avec un lecteur maison. Quelques contenus rares (polices composites, contours convertis par le fichier) sont refusés avec un message clair ; les réenregistrer en PDF.
+- Le détourage automatique se fait sur l'ordinateur, sans Internet. Il garde le sujet principal ; un objet tenu en main ou transparent demande souvent un coup de pinceau. Prévoir 4 Go de mémoire libre.
 - Dans un PDF importé, dégradés, motifs et ombres deviennent des images à 300 ppp.
 - Le fichier AI exporté est un PDF qu'Illustrator ouvre, pas un AI natif.
 - Pas de nuancier Pantone fourni (il est sous licence) : saisir le nom, ou charger un fichier .ase.
@@ -33,6 +34,6 @@ Changer `version` dans `package.json`, puis `npm run build:mac`, `npm run build:
 
 ## Pour un développeur
 
-`npm install`, puis `npm start`. Contrôles : `npm test`, `npm run e2e`, `npm run securite`, `npm run fonctions` (`PARTIE=1/3` pour répartir). Fabrication : `npm run build:mac`, `npm run build:win`.
+`npm install`, puis `npm run modele` (télécharge le modèle de détourage, 115 Mo, et prépare le dossier `detourage/`), puis `npm start`. Contrôles : `npm test`, `npm run e2e`, `npm run securite`, `npm run fonctions` (`PARTIE=1/3` pour répartir). Fabrication : `npm run build:mac`, `npm run build:win`.
 
 Licence AGPL-3.0-or-later, imposée par le moteur PDF MuPDF : qui reçoit l'application doit pouvoir obtenir son code source. Composants tiers : `LICENCES-TIERCES.txt`, livré avec l'application.

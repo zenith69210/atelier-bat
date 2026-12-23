@@ -1,7 +1,7 @@
 {
   "name": "atelier-bat",
   "productName": "Atelier BAT",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Retouche d'image, dessin vectoriel et bons à tirer",
   "main": "src/main.js",
   "license": "AGPL-3.0-or-later",
@@ -9,6 +9,7 @@
   "private": true,
   "scripts": {
     "ui": "node outils/ui.mjs",
+    "modele": "node outils/modele.mjs",
     "start": "npm run ui && electron .",
     "test": "node --test test/*.test.mjs",
     "e2e": "npm run ui && node e2e/parcours.mjs",
@@ -17,7 +18,8 @@
     "fonctions": "npm run ui && node e2e/fonctions.mjs",
     "sacs": "node e2e/sacs.mjs && node e2e/bat-sac.mjs",
     "securite": "npm run ui && node e2e/securite.mjs",
-    "publier": "node outils/publier.mjs"
+    "publier": "node outils/publier.mjs",
+    "detourage": "npm run ui && node e2e/detourage.mjs"
   },
   "dependencies": {
     "mupdf": "1.28.6"
@@ -29,6 +31,7 @@
     "esbuild": "0.28.2",
     "fflate": "0.8.4",
     "fontkit": "3.1.1",
+    "onnxruntime-web": "1.31.1",
     "paper": "0.17.0",
     "playwright-core": "1.66.1"
   },
@@ -60,6 +63,10 @@
       {
         "from": "src/ui/dist/LICENCES-TIERCES.txt",
         "to": "LICENCES-TIERCES.txt"
+      },
+      {
+        "from": "detourage",
+        "to": "detourage"
       }
     ],
     "electronLanguages": [

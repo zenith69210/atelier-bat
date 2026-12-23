@@ -3,7 +3,7 @@ import { S, h, page, moteur, patience, dire, avant, marquer, signaler, seul, noe
 import { mm, enMm, rectangle, ellipse, transformerSubs, facteur, gonfler, mul } from '../commun/geo.mjs'
 import { chemin, groupe, nouveauCalque, trouver, boite, visiter } from '../commun/modele.mjs'
 import { rvbVersCmjn, DECOUPE, SOUTIEN, lireAse, nomCouleur, hexRvb, enHex } from '../commun/couleur.mjs'
-import { images, ajouter, copie, ctx2, toile, retirerCouleur, fondDuBord, rendu } from './images.mjs'
+import { images, ajouter, copie, ctx2, toile, coup, retirerCouleur, fondDuBord, rendu } from './images.mjs'
 import { rendreZone } from './rendu.mjs'
 import { gabaritSac, gabaritTshirt, planche, AVERTISSEMENT, controler } from '../commun/bat.mjs'
 import { SACS, patron, nomTaille, techniquesDe, rectoSeul, ficheBat } from '../commun/sacs.mjs'
@@ -142,9 +142,39 @@ export async function enleverFond () {
   const calc = () => { const c = copie(orig), r = retirerCouleur(c, fondDuBord(c), tol, !tout); nouveau = c; const f = Math.min(1, 620 / Math.max(c.width, c.height)); cv.width = c.width * f; cv.height = c.height * f; cv.getContext('2d').drawImage(c, 0, 0, cv.width, cv.height); info.textContent = `${Math.round(r * 100)} % de l'image devient transparent.` }
   g.oninput = () => { tol = +g.value; clearTimeout(t); t = setTimeout(calc, 90) }
   calc()
-  const r = await fenetre('Enlever le fond', h('div', { className: 'deux' }, h('div', { className: 'apercu damier' }, cv), h('div', { className: 'cote' }, champ('Tolérance', g, 'Augmentez si des restes de fond sont visibles, réduisez si le sujet est attaqué.'), coche('Enlever aussi cette couleur à l\'intérieur', false, v => { tout = v; calc() }), info, h('p', { className: 'note' }, 'Convient aux fonds unis. Pour une photo complexe, utilisez le Lasso, la Gomme, ou une forme à la Plume avec « Masquer avec la forme ».'))), [{ texte: 'Annuler', valeur: null, fn: () => null }, { texte: 'Enlever le fond', principal: true, id: 'validerFond' }], { large: true })
+  const r = await fenetre('Enlever le fond', h('div', { className: 'deux' }, h('div', { className: 'apercu damier' }, cv), h('div', { className: 'cote' }, champ('Tolérance', g, 'Augmentez si des restes de fond sont visibles, réduisez si le sujet est attaqué.'), coche('Enlever aussi cette couleur à l\'intérieur', false, v => { tout = v; calc() }), info, h('p', { className: 'note' }, 'Convient aux fonds unis. Pour une photo, utilisez plutôt « Détourer automatiquement ».'))), [{ texte: 'Annuler', valeur: null, fn: () => null }, { texte: 'Enlever le fond', principal: true, id: 'validerFond' }], { large: true })
   if (!r) return
   avant(); n.asset = ajouter(nouveau); marquer()
+}
+// Le sujet est trouvé par un modèle embarqué, sans Internet. Le pinceau sert à remettre ou effacer ce qu'il a mal jugé.
+export async function detourerImage () {
+  const n = seul()
+  if (n?.type !== 'image') return dire('Sélectionnez d\'abord une image.')
+  const src = images.get(n.asset).c, l = src.width, ht = src.height
+  const v = await patience('Détourage…', async () => { const r = await window.api.detourer({ rgba: new Uint8Array(ctx2(src).getImageData(0, 0, l, ht).data.buffer), l, h: ht }); if (!r.ok) throw new Error(r.erreur); return r.valeur })
+  if (!v) return
+  const c = toile(l, ht), x = ctx2(c), propre = new ImageData(new Uint8ClampedArray(v.rgba.buffer, v.rgba.byteOffset, v.rgba.byteLength), l, ht), pile = []
+  x.putImageData(propre, 0, 0); c.id = 'toileDetourage'
+  const br = { taille: Math.max(6, Math.round(Math.max(l, ht) / 30)), durete: 0.8 }, base = Math.min(1, 600 / l, 520 / ht); let gomme = false, q = null
+  const zone = h('div', { className: 'apercu damier libre' }, c), rond = h('div', { className: 'rond' }); zone.append(rond)
+  const curseur = (min, max, val, fn, o = {}) => h('input', { type: 'range', min, max, value: val, oninput: e => fn(+e.target.value), ...o })
+  let zoom = 1
+  const taille = z => { const k = z / zoom, mx = zone.scrollLeft + zone.clientWidth / 2, my = zone.scrollTop + zone.clientHeight / 2; zoom = z; c.style.width = l * base * z + 'px'; c.style.height = ht * base * z + 'px'; zone.scrollLeft = mx * k - zone.clientWidth / 2; zone.scrollTop = my * k - zone.clientHeight / 2 }
+  const pos = e => { const b = c.getBoundingClientRect(); return [(e.clientX - b.left) / b.width * l, (e.clientY - b.top) / b.height * ht] }
+  const montrer = e => { const b = zone.getBoundingClientRect(), t = br.taille * base * zoom; Object.assign(rond.style, { display: 'block', width: t + 'px', height: t + 'px', left: e.clientX - b.left + zone.scrollLeft - t / 2 + 'px', top: e.clientY - b.top + zone.scrollTop - t / 2 + 'px' }) }
+  const peindre = (a, b) => coup(x, a, b, br, null, gomme, gomme ? null : { c: src, dx: 0, dy: 0 })
+  c.onpointerdown = e => { if (e.button) return; e.preventDefault(); c.setPointerCapture(e.pointerId); const s = toile(l, ht); s.getContext('2d').drawImage(c, 0, 0); pile.push(s); if (pile.length > (l * ht > 12e6 ? 3 : 10)) pile.shift(); retour.disabled = false; q = pos(e); peindre(q, q) }
+  zone.onpointermove = e => { montrer(e); if (q) for (const ev of e.getCoalescedEvents?.() || [e]) { const p = pos(ev); peindre(q, p); q = p } }
+  zone.onpointerleave = () => { rond.style.display = 'none' }
+  c.onpointerup = c.onpointercancel = () => { q = null }
+  const remettre = s => { x.clearRect(0, 0, l, ht); x.drawImage(s, 0, 0) }
+  const retour = h('button', { id: 'annulerCoup', disabled: true, onclick: () => { const s = pile.pop(); if (s) remettre(s); retour.disabled = !pile.length } }, 'Annuler le dernier coup')
+  const modes = [['Remettre', false, 'modeRemettre'], ['Effacer', true, 'modeEffacer']].map(([t, g, id]) => h('button', { id, className: g === gomme ? 'principal' : '', onclick: e => { gomme = g; modes.forEach(m => { m.className = m === e.currentTarget ? 'principal' : '' }) } }, t))
+  const fonds = h('select', { onchange: e => { zone.classList.toggle('damier', !e.target.value); zone.style.background = e.target.value } }, [['Damier', ''], ['Blanc', '#fff'], ['Noir', '#111'], ['Rouge', '#d22']].map(([t, val]) => h('option', { value: val }, t)))
+  taille(1)
+  const r = await fenetre('Détourer automatiquement', h('div', { className: 'deux' }, zone, h('div', { className: 'cote' }, h('p', {}, 'Vérifiez le contour. S\'il manque un morceau ou s\'il reste du fond, passez le pinceau dessus.'), h('div', { className: 'grille2' }, modes), champ('Taille du pinceau', curseur(2, Math.max(60, Math.round(Math.max(l, ht) / 5)), br.taille, t => { br.taille = t })), champ('Zoom', curseur(10, 80, 10, z => taille(z / 10), { step: 1, id: 'zoomDetourage' })), champ('Voir sur un fond', fonds, 'Seulement pour vérifier : le fond reste transparent.'), retour, h('p', { className: 'note' }, 'Tout se passe sur cet ordinateur : la photo n\'est envoyée nulle part.'))), [{ texte: 'Annuler', valeur: null, fn: () => null }, { texte: 'Garder ce détourage', principal: true, id: 'validerDetourage' }], { large: true })
+  if (!r) return
+  avant(); n.asset = ajouter(c); c.removeAttribute('style'); marquer(); dire('Image détourée. Le fond est transparent.')
 }
 export async function tailleImage () {
   const n = seul()
@@ -280,7 +310,7 @@ export async function reglages () {
 }
 export function aide () {
   const k = window.api.mac ? 'Cmd' : 'Ctrl'
-  return fenetre('Premiers pas', [h('ol', { className: 'aide' }, ['Ouvrez un logo, une photo ou un PDF : bouton « Ouvrir », ou glissez le fichier dans la fenêtre.', 'Logo en image ? Sélectionnez-le, puis « Vectoriser ».', 'Changez une couleur partout : cliquez dans le vide, puis sur la couleur dans « Couleurs utilisées ».', 'Pour un BAT : créez un document au bon format (étiquette, sac, t-shirt…), importez le logo, placez-le.', 'Onglet « BAT » : remplissez client, quantité, livraison, puis « Préparer le BAT ».', 'Onglet « Contrôle » : corrigez ce qui est signalé avant d\'envoyer à l\'imprimeur.', '« Exporter » : PDF pour l\'imprimeur, SVG ou EPS pour l\'atelier.'].map(t => h('li', {}, t))),
+  return fenetre('Premiers pas', [h('ol', { className: 'aide' }, ['Ouvrez un logo, une photo ou un PDF : bouton « Ouvrir », ou glissez le fichier dans la fenêtre.', 'Logo en image ? Sélectionnez-le, puis « Vectoriser ».', 'Photo d\'un objet ? Sélectionnez-la, puis « Détourer automatiquement ».', 'Changez une couleur partout : cliquez dans le vide, puis sur la couleur dans « Couleurs utilisées ».', 'Pour un BAT : créez un document au bon format (étiquette, sac, t-shirt…), importez le logo, placez-le.', 'Onglet « BAT » : remplissez client, quantité, livraison, puis « Préparer le BAT ».', 'Onglet « Contrôle » : corrigez ce qui est signalé avant d\'envoyer à l\'imprimeur.', '« Exporter » : PDF pour l\'imprimeur, SVG ou EPS pour l\'atelier.'].map(t => h('li', {}, t))),
     h('p', { className: 'sousTitre' }, 'Raccourcis'), h('table', { className: 'raccourcis' }, [['Espace + glisser', 'Déplacer la vue'], [k + ' + molette', 'Zoom'], [k + ' + 0', 'Voir toute la page'], ['Alt + glisser', 'Dupliquer un objet'], ['Maj pendant un déplacement', 'Rester droit'], ['Maj sur une poignée d\'angle', 'Déformer'], [k + ' + Z', 'Annuler'], [k + ' + G', 'Grouper'], ['Flèches', 'Déplacer de 0,1 mm (Maj : 1 mm)'], ['V A P T R O E L K', 'Outils de dessin'], ['C W Q G B S', 'Outils de retouche']].map(([a, b]) => h('tr', {}, h('th', {}, a), h('td', {}, b))))], [{ texte: 'Compris', principal: true }])
 }
 

@@ -28,6 +28,20 @@ h('moteur', (op, args) => new Promise(r => {
   attente.set(id, v => { clearTimeout(t); if (op === 'profil' && v.ok) profil = args || {}; r(v) })
   m.postMessage({ id, op, args })
 }))
+// Le détourage a son propre processus, lancé à la demande et fermé après une minute et demie sans travail : il rend alors sa mémoire
+let detoureur = null, repos = null
+h('detourer', args => new Promise(r => {
+  clearTimeout(repos)
+  if (!detoureur) {
+    const p = detoureur = utilityProcess.fork(path.join(__dirname, 'detourage.mjs'), [app.isPackaged ? path.join(process.resourcesPath, 'detourage') : path.join(__dirname, '../detourage')], { serviceName: 'Détourage Atelier BAT' })
+    p.demandes = new Map()
+    p.on('message', m => { const a = p.demandes.get(m.id); p.demandes.delete(m.id); a?.(m) })
+    p.on('exit', () => { if (detoureur === p) detoureur = null; for (const a of p.demandes.values()) a({ ok: false, erreur: 'Le détourage s\'est interrompu (pas assez de mémoire ?). Votre document est intact.' }) })
+  }
+  const id = ++suite, p = detoureur, t = setTimeout(() => p.kill(), DELAI)
+  p.demandes.set(id, v => { clearTimeout(t); clearTimeout(repos); repos = setTimeout(() => { if (!p.demandes.size) p.kill() }, 90000); r(v) })
+  p.postMessage({ id, args })
+}))
 h('ouvrir', async ({ titre, ext, plusieurs } = {}) => {
   const r = await dialog.showOpenDialog(fen, { title: titre, properties: ['openFile', ...(plusieurs ? ['multiSelections'] : [])], filters: [{ name: 'Fichiers acceptés', extensions: ext || EXT }] })
   r.filePaths.forEach(f => autorises.add(f))
@@ -97,7 +111,7 @@ function menu () {
     { label: 'Fichier', submenu: [cmd('nouveau', 'Nouveau…', 'CmdOrCtrl+N'), cmd('ouvrir', 'Ouvrir…', 'CmdOrCtrl+O'), cmd('importer', 'Importer dans le document…', 'CmdOrCtrl+Shift+I'), S, cmd('enregistrer', 'Enregistrer', 'CmdOrCtrl+S'), cmd('enregistrerSous', 'Enregistrer sous…', 'CmdOrCtrl+Shift+S'), S, cmd('exporter', 'Exporter…', 'CmdOrCtrl+E'), cmd('bat', 'Préparer le BAT…', 'CmdOrCtrl+B'), cmd('controlerPdf', 'Contrôler un PDF…'), ...(mac ? [] : [S, cmd('reglages', 'Réglages…'), { role: 'quit', label: 'Quitter' }])] },
     { label: 'Édition', submenu: [cmd('annuler', 'Annuler', 'CmdOrCtrl+Z'), cmd('retablir', 'Rétablir', 'CmdOrCtrl+Shift+Z'), S, cmd('couper', 'Couper', 'CmdOrCtrl+X'), cmd('copier', 'Copier', 'CmdOrCtrl+C'), cmd('coller', 'Coller', 'CmdOrCtrl+V'), cmd('dupliquer', 'Dupliquer', 'CmdOrCtrl+D'), cmd('supprimer', 'Supprimer'), S, cmd('toutSelectionner', 'Tout sélectionner', 'CmdOrCtrl+A'), cmd('deselectionner', 'Désélectionner', 'CmdOrCtrl+Shift+A')] },
     { label: 'Objet', submenu: [cmd('grouper', 'Grouper', 'CmdOrCtrl+G'), cmd('degrouper', 'Dégrouper', 'CmdOrCtrl+Shift+G'), S, cmd('devant', 'Mettre devant tout', 'CmdOrCtrl+Shift+Up'), cmd('avancer', 'Avancer', 'CmdOrCtrl+Up'), cmd('reculer', 'Reculer', 'CmdOrCtrl+Down'), cmd('derriere', 'Mettre derrière tout', 'CmdOrCtrl+Shift+Down'), S, cmd('masquer', 'Masquer avec la forme du dessus', 'CmdOrCtrl+7'), cmd('demasquer', 'Enlever le masque'), S, cmd('vectoriserTexte', 'Transformer le texte en tracés', 'CmdOrCtrl+Shift+O'), cmd('contourEnForme', 'Texte importé : rendre modifiable'), S, cmd('decoupe', 'Créer un contour de découpe…'), cmd('soutien', 'Créer un blanc de soutien…')] },
-    { label: 'Image', submenu: [cmd('vectoriser', 'Vectoriser…', 'CmdOrCtrl+Shift+V'), cmd('fond', 'Enlever le fond…'), cmd('resolution', 'Taille et résolution…'), cmd('pivoterG', 'Pivoter à gauche'), cmd('pivoterD', 'Pivoter à droite'), cmd('miroirH', 'Miroir horizontal'), cmd('miroirV', 'Miroir vertical')] },
+    { label: 'Image', submenu: [cmd('vectoriser', 'Vectoriser…', 'CmdOrCtrl+Shift+V'), cmd('detourer', 'Détourer automatiquement…', 'CmdOrCtrl+Shift+D'), cmd('fond', 'Enlever un fond uni…'), cmd('resolution', 'Taille et résolution…'), cmd('pivoterG', 'Pivoter à gauche'), cmd('pivoterD', 'Pivoter à droite'), cmd('miroirH', 'Miroir horizontal'), cmd('miroirV', 'Miroir vertical')] },
     { label: 'Affichage', submenu: [cmd('zoomPlus', 'Agrandir', 'CmdOrCtrl+Plus'), cmd('zoomMoins', 'Réduire', 'CmdOrCtrl+-'), cmd('zoomPage', 'Voir toute la page', 'CmdOrCtrl+0'), cmd('zoomReel', 'Taille 100 %', 'CmdOrCtrl+1'), S, cmd('apercu', 'Aperçu coupé au format'), cmd('controle', 'Contrôle avant impression'), S, { role: 'togglefullscreen', label: 'Plein écran' }, ...(app.isPackaged ? [] : [{ role: 'toggleDevTools', label: 'Outils de développement' }])] },
     { label: 'Aide', submenu: [cmd('aide', 'Premiers pas et raccourcis'), ...(mac ? [] : [S, { label: 'Rechercher les mises à jour…', id: 'maj', click: () => mettreAJour(true) }, { role: 'about', label: 'À propos d\'Atelier BAT' }])] }
   ]))

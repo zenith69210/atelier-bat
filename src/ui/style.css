@@ -116,6 +116,8 @@ h3{font-size:13px;margin:4px 0 8px}
 .apercu{display:grid;place-items:center;gap:10px;border:1px solid var(--trait);border-radius:8px;overflow:auto;max-height:66vh;min-height:200px;padding:8px}
 .apercu canvas,.apercu img{max-width:100%;max-height:62vh;object-fit:contain}
 .apercu.clair{background:var(--plan)}.apercu.clair canvas,.apercu.clair img{box-shadow:0 2px 10px #0003;background:#fff}
+.apercu.libre{position:relative;place-items:safe center;touch-action:none}.apercu.libre canvas{max-width:none;max-height:none;cursor:crosshair}
+.rond{position:absolute;display:none;border:1.5px solid #fff;outline:1px solid #000;border-radius:50%;pointer-events:none}
 .damier{background:repeating-conic-gradient(#e4e7ec 0 25%,#fff 0 50%) 0 0/18px 18px}
 .vignettes{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
 .vignettes img{display:block;margin:0 auto 4px;max-width:100%;box-shadow:0 1px 5px #0003}
