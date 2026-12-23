@@ -15,14 +15,21 @@ const nombres = v => /^\d+\.\d+\.\d+$/.test(v) ? v.split('.').map(Number) : null
 function plusRecente (a, b) { const x = nombres(a), y = nombres(b); if (!x || !y) return false; for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false }
 
 // Session à part : la fenêtre, elle, n'a jamais accès à Internet
+let reseau
+function connexion () {
+  if (reseau) return reseau
+  reseau = session.fromPartition('maj', { cache: false })
+  // connexions chiffrées seulement, y compris après une redirection
+  reseau.webRequest.onBeforeRequest((d, cb) => cb({ cancel: !(d.url.startsWith('https://') || (ESSAI && d.url.startsWith(ESSAI + '/'))) }))
+  return reseau
+}
 async function prendre (url, max, versFichier, avance) {
   const arret = new AbortController(); let t
   const veille = () => { clearTimeout(t); t = setTimeout(() => arret.abort(), 30000) }
   veille()
   try {
-    const r = await session.fromPartition('maj', { cache: false }).fetch(url, { signal: arret.signal, credentials: 'omit' })
+    const r = await connexion().fetch(url, { signal: arret.signal, credentials: 'omit' })
     if (!r.ok) throw new Error('Le serveur des mises à jour a répondu ' + r.status + '.')
-    if (!ESSAI && !r.url.startsWith('https://')) throw new Error('Connexion non sécurisée refusée.')
     const h = crypto.createHash('sha256'), morceaux = [], f = versFichier && fs.openSync(versFichier, 'w', 0o600); let n = 0
     try {
       for await (const m of r.body) { veille(); n += m.length; if (n > max) throw new Error('Fichier de mise à jour trop gros : refusé.'); h.update(m); f ? fs.writeSync(f, m) : morceaux.push(Buffer.from(m)); avance?.(n) }
